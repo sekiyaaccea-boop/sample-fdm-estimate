@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>3Dプリント 自動見積もり</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --card: #121626;
+      --muted: #8b93a7;
+      --text: #eef1ff;
+      --accent: #6ea8fe;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #fb7185;
+      --border: rgba(255,255,255,.08);
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 16px;
+      --pad: 14px;
+      --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: radial-gradient(1200px 600px at 10% 0%, rgba(110,168,254,.18), transparent 55%),
+                  radial-gradient(900px 500px at 90% 10%, rgba(52,211,153,.14), transparent 60%),
+                  var(--bg);
+      color: var(--text);
+    }
+    a { color: var(--accent); }
+    .wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 20px 14px 60px;
+    }
+    header {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .title {
+      display: grid;
+      gap: 6px;
+    }
+    h1 {
+      font-size: clamp(20px, 3.2vw, 30px);
+      margin: 0;
+      letter-spacing: .02em;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .tabs {
+      display: flex;
+      background: rgba(255,255,255,.04);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .tabbtn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 10px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: .15s ease;
+      white-space: nowrap;
+    }
+    .tabbtn[aria-selected="true"] {
+      background: rgba(110,168,254,.18);
+      color: var(--text);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.05fr .95fr;
+      gap: 14px;
+      margin-top: 12px;
+    }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .card h2 {
+      font-size: 15px;
+      margin: 0;
+      padding: 14px 14px 0;
+      color: rgba(238,241,255,.92);
+    }
+    .card .body {
+      padding: 14px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 520px) {
+      .row { grid-template-columns: 1fr; }
+    }
+    label {
+      display: grid;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    input {
+      width: 100%;
+      padding: 12px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(0,0,0,.2);
+      color: var(--text);
+      outline: none;
+      font-size: 14px;
+    }
+    input:focus {
+      border-color: rgba(110,168,254,.55);
+      box-shadow: 0 0 0 3px rgba(110,168,254,.18);
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(110,168,254,.18);
+      color: var(--text);
+      padding: 12px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+      transition: .15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn:active { transform: translateY(0px); }
+    .btn.secondary {
+      background: rgba(255,255,255,.04);
+      color: var(--text);
+    }
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(0,0,0,.18);
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .kpi {
+      display: grid;
+      gap: 10px;
+    }
+    .kpi .big {
+      font-size: clamp(26px, 5vw, 40px);
+      font-weight: 800;
+      letter-spacing: .02em;
+      margin: 0;
+    }
+    .kpi .small {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .breakdown {
+      margin-top: 12px;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      display: grid;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .line {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      color: rgba(238,241,255,.92);
+    }
+    .line span:last-child {
+      font-variant-numeric: tabular-nums;
+    }
+    .msg {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(0,0,0,.18);
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .msg.ok {
+      border-color: rgba(52,211,153,.35);
+      background: rgba(52,211,153,.08);
+      color: rgba(238,241,255,.92);
+    }
+    .msg.err {
+      border-color: rgba(251,113,133,.35);
+      background: rgba(251,113,133,.08);
+      color: rgba(238,241,255,.92);
+    }
+    /* Price table */
+    .toolbar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    @media (max-width: 520px) {
+      .toolbar { grid-template-columns: 1fr; }
+    }
+    .tablewrap {
+      max-height: 60vh;
+      overflow: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    thead th {
+      position: sticky;
+      top: 0;
+      background: rgba(18,22,38,.95);
+      backdrop-filter: blur(6px);
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      padding: 12px 12px;
+      color: rgba(238,241,255,.92);
+      z-index: 2;
+      white-space: nowrap;
+    }
+    tbody td {
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      padding: 10px 12px;
+      color: rgba(238,241,255,.9);
+      white-space: nowrap;
+    }
+    tbody tr:hover {
+      background: rgba(110,168,254,.08);
+    }
+    .muted { color: var(--muted); }
+    .right { text-align: right; }
+    .footer {
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    .section {
+      display: none;
+    }
+    .section.active {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="title">
+        <h1>3Dプリント 自動見積もり</h1>
+        <p class="subtitle">
+          入力した <b>X・Y・Z</b>（mm）を満たす「最小のパックサイズ」を自動で選択し、<b>パック料金 +（ボディ数×基本料金）</b> を計算します。
+        </p>
+      </div>
+      <div class="tabs" role="tablist" aria-label="ページ切替">
+        <button class="tabbtn" id="tab-est" role="tab" aria-selected="true" aria-controls="sec-est">見積もり</button>
+        <button class="tabbtn" id="tab-price" role="tab" aria-selected="false" aria-controls="sec-price">料金表</button>
+      </div>
+    </header>
+
+    <!-- Estimate -->
+    <section id="sec-est" class="section active" role="tabpanel" aria-labelledby="tab-est">
+      <div class="grid">
+        <div class="card">
+          <h2>入力</h2>
+          <div class="body">
+            <div class="row">
+              <label>X（幅）mm
+                <input id="inX" inputmode="numeric" placeholder="例：30" value="30" />
+              </label>
+              <label>Y（奥行）mm
+                <input id="inY" inputmode="numeric" placeholder="例：30" value="30" />
+              </label>
+              <label>Z（高さ）mm
+                <input id="inZ" inputmode="numeric" placeholder="例：150" value="150" />
+              </label>
+              <label>ボディの数（体）
+                <input id="inN" inputmode="numeric" placeholder="例：2" value="2" />
+              </label>
+            </div>
+
+            <div class="actions">
+              <button class="btn" id="btnCalc">見積もり計算</button>
+              <button class="btn secondary" id="btnReset">リセット</button>
+              <span class="pill"><span aria-hidden="true">📦</span><span id="pillSel">パック自動選択</span></span>
+            </div>
+
+            <div class="msg" id="msgBox">
+              例）ボディの数＝2、X=30、Y=30、Z=150 → パック料金1,200円 +（2×800円）= 2,800円
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>結果</h2>
+          <div class="body">
+            <div class="kpi">
+              <p class="big" id="outTotal">—</p>
+              <p class="small muted" id="outNote">入力後「見積もり計算」を押してください。</p>
+            </div>
+
+            <div class="breakdown" id="breakdown" style="display:none;">
+              <div class="line"><span>選択パック（mm）</span><span id="outPackSize">—</span></div>
+              <div class="line"><span>パック料金</span><span id="outPackFee">—</span></div>
+              <div class="line"><span>基本料金（1体）</span><span id="outBaseFee">—</span></div>
+              <div class="line"><span>ボディ数</span><span id="outBodies">—</span></div>
+              <div class="line"><span><b>合計</b></span><span id="outTotal2"><b>—</b></span></div>
+            </div>
+
+            <div class="footer">
+              <div>※ 選択ルール：入力サイズ以上（x≥X, y≥Y, z≥Z）を満たす候補のうち、<b>体積（x×y×z）が最小</b>のパックを採用します（同体積は x→y→z の順で小さいもの）。</div>
+              <div>※ 最大全てのパックより大きい場合は、見積もりできません（別途相談表示）。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Price list -->
+    <section id="sec-price" class="section" role="tabpanel" aria-labelledby="tab-price">
+      <div class="card">
+        <div class="toolbar">
+          <label>検索（例：40x40 / 170 / 1200）
+            <input id="q" placeholder="キーワード検索" />
+          </label>
+          <label>表示件数
+            <input id="limit" inputmode="numeric" value="200" />
+          </label>
+        </div>
+        <div class="tablewrap" id="tablewrap">
+          <table>
+            <thead>
+              <tr>
+                <th>X（mm）</th>
+                <th>Y（mm）</th>
+                <th>Z（mm）</th>
+                <th class="right">パック料金（円）</th>
+                <th class="right">基本料金（円/体）</th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="footer">
+        料金表はスクロールで閲覧できます。検索欄に「40」「170」「40x40」などを入れると絞り込みできます。
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // ====== 料金データ（Excelから埋め込み） ======
+    const PACKS = [{"x": 40, "y": 40, "z": 50, "pack": 500, "base": 800}, {"x": 40, "y": 40, "z": 90, "pack": 800, "base": 800}, {"x": 40, "y": 40, "z": 130, "pack": 1000, "base": 800}, {"x": 40, "y": 40, "z": 170, "pack": 1200, "base": 800}, {"x": 40, "y": 40, "z": 210, "pack": 1400, "base": 800}, {"x": 40, "y": 40, "z": 250, "pack": 1700, "base": 800}, {"x": 40, "y": 40, "z": 290, "pack": 1900, "base": 800}, {"x": 40, "y": 80, "z": 50, "pack": 800, "base": 800}, {"x": 40, "y": 80, "z": 90, "pack": 1300, "base": 800}, {"x": 40, "y": 80, "z": 130, "pack": 1700, "base": 800}, {"x": 40, "y": 80, "z": 170, "pack": 2200, "base": 800}, {"x": 40, "y": 80, "z": 210, "pack": 2600, "base": 800}, {"x": 40, "y": 80, "z": 250, "pack": 3100, "base": 800}, {"x": 40, "y": 80, "z": 290, "pack": 3500, "base": 800}, {"x": 40, "y": 160, "z": 50, "pack": 1400, "base": 800}, {"x": 40, "y": 160, "z": 90, "pack": 2300, "base": 800}, {"x": 40, "y": 160, "z": 130, "pack": 3200, "base": 800}, {"x": 40, "y": 160, "z": 170, "pack": 4100, "base": 800}, {"x": 40, "y": 160, "z": 210, "pack": 5000, "base": 800}, {"x": 40, "y": 160, "z": 250, "pack": 5900, "base": 800}, {"x": 40, "y": 160, "z": 290, "pack": 6800, "base": 800}, {"x": 40, "y": 200, "z": 50, "pack": 1700, "base": 800}, {"x": 40, "y": 200, "z": 90, "pack": 2800, "base": 800}, {"x": 40, "y": 200, "z": 130, "pack": 3900, "base": 800}, {"x": 40, "y": 200, "z": 170, "pack": 5000, "base": 800}, {"x": 40, "y": 200, "z": 210, "pack": 6200, "base": 800}, {"x": 40, "y": 200, "z": 250, "pack": 7300, "base": 800}, {"x": 40, "y": 200, "z": 290, "pack": 8400, "base": 800}, {"x": 40, "y": 250, "z": 50, "pack": 2000, "base": 800}, {"x": 40, "y": 250, "z": 90, "pack": 3400, "base": 800}, {"x": 40, "y": 250, "z": 130, "pack": 4800, "base": 800}, {"x": 40, "y": 250, "z": 170, "pack": 6200, "base": 800}, {"x": 40, "y": 250, "z": 210, "pack": 7700, "base": 800}, {"x": 40, "y": 250, "z": 250, "pack": 9100, "base": 800}, {"x": 40, "y": 250, "z": 290, "pack": 10500, "base": 800}, {"x": 40, "y": 290, "z": 50, "pack": 2300, "base": 800}, {"x": 40, "y": 290, "z": 90, "pack": 3900, "base": 800}, {"x": 40, "y": 290, "z": 130, "pack": 5600, "base": 800}, {"x": 40, "y": 290, "z": 170, "pack": 7200, "base": 800}, {"x": 40, "y": 290, "z": 210, "pack": 8800, "base": 800}, {"x": 40, "y": 290, "z": 250, "pack": 10500, "base": 800}, {"x": 40, "y": 290, "z": 290, "pack": 12100, "base": 800}, {"x": 80, "y": 40, "z": 50, "pack": 800, "base": 800}, {"x": 80, "y": 40, "z": 90, "pack": 1300, "base": 800}, {"x": 80, "y": 40, "z": 130, "pack": 1700, "base": 800}, {"x": 80, "y": 40, "z": 170, "pack": 2200, "base": 800}, {"x": 80, "y": 40, "z": 210, "pack": 2600, "base": 800}, {"x": 80, "y": 40, "z": 250, "pack": 3100, "base": 800}, {"x": 80, "y": 40, "z": 290, "pack": 3500, "base": 800}, {"x": 80, "y": 80, "z": 50, "pack": 1400, "base": 800}, {"x": 80, "y": 80, "z": 90, "pack": 2300, "base": 800}, {"x": 80, "y": 80, "z": 130, "pack": 3200, "base": 800}, {"x": 80, "y": 80, "z": 170, "pack": 4100, "base": 800}, {"x": 80, "y": 80, "z": 210, "pack": 5000, "base": 800}, {"x": 80, "y": 80, "z": 250, "pack": 5900, "base": 800}, {"x": 80, "y": 80, "z": 290, "pack": 6800, "base": 800}, {"x": 80, "y": 160, "z": 50, "pack": 2500, "base": 800}, {"x": 80, "y": 160, "z": 90, "pack": 4300, "base": 800}, {"x": 80, "y": 160, "z": 130, "pack": 6100, "base": 800}, {"x": 80, "y": 160, "z": 170, "pack": 7900, "base": 800}, {"x": 80, "y": 160, "z": 210, "pack": 9700, "base": 800}, {"x": 80, "y": 160, "z": 250, "pack": 11500, "base": 800}, {"x": 80, "y": 160, "z": 290, "pack": 13300, "base": 800}, {"x": 80, "y": 200, "z": 50, "pack": 3100, "base": 800}, {"x": 80, "y": 200, "z": 90, "pack": 5300, "base": 800}, {"x": 80, "y": 200, "z": 130, "pack": 7600, "base": 800}, {"x": 80, "y": 200, "z": 170, "pack": 9800, "base": 800}, {"x": 80, "y": 200, "z": 210, "pack": 12100, "base": 800}, {"x": 80, "y": 200, "z": 250, "pack": 14300, "base": 800}, {"x": 80, "y": 200, "z": 290, "pack": 16600, "base": 800}, {"x": 80, "y": 250, "z": 50, "pack": 3800, "base": 800}, {"x": 80, "y": 250, "z": 90, "pack": 6600, "base": 800}, {"x": 80, "y": 250, "z": 130, "pack": 9400, "base": 800}, {"x": 80, "y": 250, "z": 170, "pack": 12200, "base": 800}, {"x": 80, "y": 250, "z": 210, "pack": 15100, "base": 800}, {"x": 80, "y": 250, "z": 250, "pack": 17900, "base": 800}, {"x": 80, "y": 250, "z": 290, "pack": 20700, "base": 800}, {"x": 80, "y": 290, "z": 50, "pack": 4300, "base": 800}, {"x": 80, "y": 290, "z": 90, "pack": 7600, "base": 800}, {"x": 80, "y": 290, "z": 130, "pack": 10900, "base": 800}, {"x": 80, "y": 290, "z": 170, "pack": 14200, "base": 800}, {"x": 80, "y": 290, "z": 210, "pack": 17400, "base": 800}, {"x": 80, "y": 290, "z": 250, "pack": 20700, "base": 800}, {"x": 80, "y": 290, "z": 290, "pack": 24000, "base": 800}, {"x": 160, "y": 40, "z": 50, "pack": 1400, "base": 800}, {"x": 160, "y": 40, "z": 90, "pack": 2300, "base": 800}, {"x": 160, "y": 40, "z": 130, "pack": 3200, "base": 800}, {"x": 160, "y": 40, "z": 170, "pack": 4100, "base": 800}, {"x": 160, "y": 40, "z": 210, "pack": 5000, "base": 800}, {"x": 160, "y": 40, "z": 250, "pack": 5900, "base": 800}, {"x": 160, "y": 40, "z": 290, "pack": 6800, "base": 800}, {"x": 160, "y": 80, "z": 50, "pack": 2500, "base": 800}, {"x": 160, "y": 80, "z": 90, "pack": 4300, "base": 800}, {"x": 160, "y": 80, "z": 130, "pack": 6100, "base": 800}, {"x": 160, "y": 80, "z": 170, "pack": 7900, "base": 800}, {"x": 160, "y": 80, "z": 210, "pack": 9700, "base": 800}, {"x": 160, "y": 80, "z": 250, "pack": 11500, "base": 800}, {"x": 160, "y": 80, "z": 290, "pack": 13300, "base": 800}, {"x": 160, "y": 160, "z": 50, "pack": 4800, "base": 800}, {"x": 160, "y": 160, "z": 90, "pack": 8400, "base": 800}, {"x": 160, "y": 160, "z": 130, "pack": 12000, "base": 800}, {"x": 160, "y": 160, "z": 170, "pack": 15600, "base": 800}, {"x": 160, "y": 160, "z": 210, "pack": 19200, "base": 800}, {"x": 160, "y": 160, "z": 250, "pack": 22800, "base": 800}, {"x": 160, "y": 160, "z": 290, "pack": 26400, "base": 800}, {"x": 160, "y": 200, "z": 50, "pack": 5900, "base": 800}, {"x": 160, "y": 200, "z": 90, "pack": 10400, "base": 800}, {"x": 160, "y": 200, "z": 130, "pack": 14900, "base": 800}, {"x": 160, "y": 200, "z": 170, "pack": 19400, "base": 800}, {"x": 160, "y": 200, "z": 210, "pack": 23900, "base": 800}, {"x": 160, "y": 200, "z": 250, "pack": 28400, "base": 800}, {"x": 160, "y": 200, "z": 290, "pack": 33000, "base": 800}, {"x": 160, "y": 250, "z": 50, "pack": 7300, "base": 800}, {"x": 160, "y": 250, "z": 90, "pack": 12900, "base": 800}, {"x": 160, "y": 250, "z": 130, "pack": 18600, "base": 800}, {"x": 160, "y": 250, "z": 170, "pack": 24200, "base": 800}, {"x": 160, "y": 250, "z": 210, "pack": 29900, "base": 800}, {"x": 160, "y": 250, "z": 250, "pack": 35500, "base": 800}, {"x": 160, "y": 250, "z": 290, "pack": 41100, "base": 800}, {"x": 160, "y": 290, "z": 50, "pack": 8400, "base": 800}, {"x": 160, "y": 290, "z": 90, "pack": 15000, "base": 800}, {"x": 160, "y": 290, "z": 130, "pack": 21500, "base": 800}, {"x": 160, "y": 290, "z": 170, "pack": 28100, "base": 800}, {"x": 160, "y": 290, "z": 210, "pack": 34600, "base": 800}, {"x": 160, "y": 290, "z": 250, "pack": 41100, "base": 800}, {"x": 160, "y": 290, "z": 290, "pack": 47700, "base": 800}, {"x": 200, "y": 40, "z": 50, "pack": 1700, "base": 800}, {"x": 200, "y": 40, "z": 90, "pack": 2800, "base": 800}, {"x": 200, "y": 40, "z": 130, "pack": 3900, "base": 800}, {"x": 200, "y": 40, "z": 170, "pack": 5000, "base": 800}, {"x": 200, "y": 40, "z": 210, "pack": 6200, "base": 800}, {"x": 200, "y": 40, "z": 250, "pack": 7300, "base": 800}, {"x": 200, "y": 40, "z": 290, "pack": 8400, "base": 800}, {"x": 200, "y": 80, "z": 50, "pack": 3100, "base": 800}, {"x": 200, "y": 80, "z": 90, "pack": 5300, "base": 800}, {"x": 200, "y": 80, "z": 130, "pack": 7600, "base": 800}, {"x": 200, "y": 80, "z": 170, "pack": 9800, "base": 800}, {"x": 200, "y": 80, "z": 210, "pack": 12100, "base": 800}, {"x": 200, "y": 80, "z": 250, "pack": 14300, "base": 800}, {"x": 200, "y": 80, "z": 290, "pack": 16600, "base": 800}, {"x": 200, "y": 160, "z": 50, "pack": 5900, "base": 800}, {"x": 200, "y": 160, "z": 90, "pack": 10400, "base": 800}, {"x": 200, "y": 160, "z": 130, "pack": 14900, "base": 800}, {"x": 200, "y": 160, "z": 170, "pack": 19400, "base": 800}, {"x": 200, "y": 160, "z": 210, "pack": 23900, "base": 800}, {"x": 200, "y": 160, "z": 250, "pack": 28400, "base": 800}, {"x": 200, "y": 160, "z": 290, "pack": 33000, "base": 800}, {"x": 200, "y": 200, "z": 50, "pack": 7300, "base": 800}, {"x": 200, "y": 200, "z": 90, "pack": 12900, "base": 800}, {"x": 200, "y": 200, "z": 130, "pack": 18600, "base": 800}, {"x": 200, "y": 200, "z": 170, "pack": 24200, "base": 800}, {"x": 200, "y": 200, "z": 210, "pack": 29900, "base": 800}, {"x": 200, "y": 200, "z": 250, "pack": 35500, "base": 800}, {"x": 200, "y": 200, "z": 290, "pack": 41100, "base": 800}, {"x": 200, "y": 250, "z": 50, "pack": 9100, "base": 800}, {"x": 200, "y": 250, "z": 90, "pack": 16100, "base": 800}, {"x": 200, "y": 250, "z": 130, "pack": 23200, "base": 800}, {"x": 200, "y": 250, "z": 170, "pack": 30200, "base": 800}, {"x": 200, "y": 250, "z": 210, "pack": 37300, "base": 800}, {"x": 200, "y": 250, "z": 250, "pack": 44300, "base": 800}, {"x": 200, "y": 250, "z": 290, "pack": 51400, "base": 800}, {"x": 200, "y": 290, "z": 50, "pack": 10500, "base": 800}, {"x": 200, "y": 290, "z": 90, "pack": 18700, "base": 800}, {"x": 200, "y": 290, "z": 130, "pack": 26800, "base": 800}, {"x": 200, "y": 290, "z": 170, "pack": 35000, "base": 800}, {"x": 200, "y": 290, "z": 210, "pack": 43200, "base": 800}, {"x": 200, "y": 290, "z": 250, "pack": 51400, "base": 800}, {"x": 200, "y": 290, "z": 290, "pack": 59500, "base": 800}, {"x": 250, "y": 40, "z": 50, "pack": 2000, "base": 800}, {"x": 250, "y": 40, "z": 90, "pack": 3400, "base": 800}, {"x": 250, "y": 40, "z": 130, "pack": 4800, "base": 800}, {"x": 250, "y": 40, "z": 170, "pack": 6200, "base": 800}, {"x": 250, "y": 40, "z": 210, "pack": 7700, "base": 800}, {"x": 250, "y": 40, "z": 250, "pack": 9100, "base": 800}, {"x": 250, "y": 40, "z": 290, "pack": 10500, "base": 800}, {"x": 250, "y": 80, "z": 50, "pack": 3800, "base": 800}, {"x": 250, "y": 80, "z": 90, "pack": 6600, "base": 800}, {"x": 250, "y": 80, "z": 130, "pack": 9400, "base": 800}, {"x": 250, "y": 80, "z": 170, "pack": 12200, "base": 800}, {"x": 250, "y": 80, "z": 210, "pack": 15100, "base": 800}, {"x": 250, "y": 80, "z": 250, "pack": 17900, "base": 800}, {"x": 250, "y": 80, "z": 290, "pack": 20700, "base": 800}, {"x": 250, "y": 160, "z": 50, "pack": 7300, "base": 800}, {"x": 250, "y": 160, "z": 90, "pack": 12900, "base": 800}, {"x": 250, "y": 160, "z": 130, "pack": 18600, "base": 800}, {"x": 250, "y": 160, "z": 170, "pack": 24200, "base": 800}, {"x": 250, "y": 160, "z": 210, "pack": 29900, "base": 800}, {"x": 250, "y": 160, "z": 250, "pack": 35500, "base": 800}, {"x": 250, "y": 160, "z": 290, "pack": 41100, "base": 800}, {"x": 250, "y": 200, "z": 50, "pack": 9100, "base": 800}, {"x": 250, "y": 200, "z": 90, "pack": 16100, "base": 800}, {"x": 250, "y": 200, "z": 130, "pack": 23200, "base": 800}, {"x": 250, "y": 200, "z": 170, "pack": 30200, "base": 800}, {"x": 250, "y": 200, "z": 210, "pack": 37300, "base": 800}, {"x": 250, "y": 200, "z": 250, "pack": 44300, "base": 800}, {"x": 250, "y": 200, "z": 290, "pack": 51400, "base": 800}, {"x": 250, "y": 250, "z": 50, "pack": 11300, "base": 800}, {"x": 250, "y": 250, "z": 90, "pack": 20100, "base": 800}, {"x": 250, "y": 250, "z": 130, "pack": 28900, "base": 800}, {"x": 250, "y": 250, "z": 170, "pack": 37700, "base": 800}, {"x": 250, "y": 250, "z": 210, "pack": 46500, "base": 800}, {"x": 250, "y": 250, "z": 250, "pack": 55300, "base": 800}, {"x": 250, "y": 250, "z": 290, "pack": 64100, "base": 800}, {"x": 250, "y": 290, "z": 50, "pack": 13000, "base": 800}, {"x": 250, "y": 290, "z": 90, "pack": 23300, "base": 800}, {"x": 250, "y": 290, "z": 130, "pack": 33500, "base": 800}, {"x": 250, "y": 290, "z": 170, "pack": 43700, "base": 800}, {"x": 250, "y": 290, "z": 210, "pack": 53900, "base": 800}, {"x": 250, "y": 290, "z": 250, "pack": 64100, "base": 800}, {"x": 250, "y": 290, "z": 290, "pack": 74400, "base": 800}, {"x": 290, "y": 40, "z": 50, "pack": 2300, "base": 800}, {"x": 290, "y": 40, "z": 90, "pack": 3900, "base": 800}, {"x": 290, "y": 40, "z": 130, "pack": 5600, "base": 800}, {"x": 290, "y": 40, "z": 170, "pack": 7200, "base": 800}, {"x": 290, "y": 40, "z": 210, "pack": 8800, "base": 800}, {"x": 290, "y": 40, "z": 250, "pack": 10500, "base": 800}, {"x": 290, "y": 40, "z": 290, "pack": 12100, "base": 800}, {"x": 290, "y": 80, "z": 50, "pack": 4300, "base": 800}, {"x": 290, "y": 80, "z": 90, "pack": 7600, "base": 800}, {"x": 290, "y": 80, "z": 130, "pack": 10900, "base": 800}, {"x": 290, "y": 80, "z": 170, "pack": 14200, "base": 800}, {"x": 290, "y": 80, "z": 210, "pack": 17400, "base": 800}, {"x": 290, "y": 80, "z": 250, "pack": 20700, "base": 800}, {"x": 290, "y": 80, "z": 290, "pack": 24000, "base": 800}, {"x": 290, "y": 160, "z": 50, "pack": 8400, "base": 800}, {"x": 290, "y": 160, "z": 90, "pack": 15000, "base": 800}, {"x": 290, "y": 160, "z": 130, "pack": 21500, "base": 800}, {"x": 290, "y": 160, "z": 170, "pack": 28100, "base": 800}, {"x": 290, "y": 160, "z": 210, "pack": 34600, "base": 800}, {"x": 290, "y": 160, "z": 250, "pack": 41100, "base": 800}, {"x": 290, "y": 160, "z": 290, "pack": 47700, "base": 800}, {"x": 290, "y": 200, "z": 50, "pack": 10500, "base": 800}, {"x": 290, "y": 200, "z": 90, "pack": 18700, "base": 800}, {"x": 290, "y": 200, "z": 130, "pack": 26800, "base": 800}, {"x": 290, "y": 200, "z": 170, "pack": 35000, "base": 800}, {"x": 290, "y": 200, "z": 210, "pack": 43200, "base": 800}, {"x": 290, "y": 200, "z": 250, "pack": 51400, "base": 800}, {"x": 290, "y": 200, "z": 290, "pack": 59500, "base": 800}, {"x": 290, "y": 250, "z": 50, "pack": 13000, "base": 800}, {"x": 290, "y": 250, "z": 90, "pack": 23300, "base": 800}, {"x": 290, "y": 250, "z": 130, "pack": 33500, "base": 800}, {"x": 290, "y": 250, "z": 170, "pack": 43700, "base": 800}, {"x": 290, "y": 250, "z": 210, "pack": 53900, "base": 800}, {"x": 290, "y": 250, "z": 250, "pack": 64100, "base": 800}, {"x": 290, "y": 250, "z": 290, "pack": 74400, "base": 800}, {"x": 290, "y": 290, "z": 50, "pack": 15100, "base": 800}, {"x": 290, "y": 290, "z": 90, "pack": 26900, "base": 800}, {"x": 290, "y": 290, "z": 130, "pack": 38800, "base": 800}, {"x": 290, "y": 290, "z": 170, "pack": 50600, "base": 800}, {"x": 290, "y": 290, "z": 210, "pack": 62500, "base": 800}, {"x": 290, "y": 290, "z": 250, "pack": 74400, "base": 800}, {"x": 290, "y": 290, "z": 290, "pack": 86200, "base": 800}];
+
+    // ====== Utility ======
+    const yen = (n) => new Intl.NumberFormat('ja-JP').format(n) + '円';
+    const toInt = (v) => {
+      const n = Number(String(v).replace(/[,，\s]/g, ''));
+      if (!Number.isFinite(n)) return NaN;
+      return Math.floor(n);
+    };
+
+    // Stable sort: volume -> x -> y -> z
+    const sortedPacks = [...PACKS].sort((a,b) => {
+      const va = a.x*a.y*a.z, vb=b.x*b.y*b.z;
+      if (va !== vb) return va - vb;
+      if (a.x !== b.x) return a.x - b.x;
+      if (a.y !== b.y) return a.y - b.y;
+      return a.z - b.z;
+    });
+
+    function selectNearestPack(X,Y,Z) {
+      const candidates = sortedPacks.filter(p => p.x >= X && p.y >= Y && p.z >= Z);
+      return candidates.length ? candidates[0] : null;
+    }
+
+    // ====== Tabs ======
+    const tabEst = document.getElementById('tab-est');
+    const tabPrice = document.getElementById('tab-price');
+    const secEst = document.getElementById('sec-est');
+    const secPrice = document.getElementById('sec-price');
+    function activate(which) {
+      const est = which === 'est';
+      tabEst.setAttribute('aria-selected', est ? 'true' : 'false');
+      tabPrice.setAttribute('aria-selected', est ? 'false' : 'true');
+      secEst.classList.toggle('active', est);
+      secPrice.classList.toggle('active', !est);
+    }
+    tabEst.addEventListener('click', () => activate('est'));
+    tabPrice.addEventListener('click', () => activate('price'));
+
+    // ====== Estimate ======
+    const inX = document.getElementById('inX');
+    const inY = document.getElementById('inY');
+    const inZ = document.getElementById('inZ');
+    const inN = document.getElementById('inN');
+
+    const pillSel = document.getElementById('pillSel');
+    const msgBox = document.getElementById('msgBox');
+
+    const outTotal = document.getElementById('outTotal');
+    const outNote = document.getElementById('outNote');
+
+    const breakdown = document.getElementById('breakdown');
+    const outPackSize = document.getElementById('outPackSize');
+    const outPackFee = document.getElementById('outPackFee');
+    const outBaseFee = document.getElementById('outBaseFee');
+    const outBodies = document.getElementById('outBodies');
+    const outTotal2 = document.getElementById('outTotal2');
+
+    function calc() {
+      const X = toInt(inX.value), Y = toInt(inY.value), Z = toInt(inZ.value), N = toInt(inN.value);
+      const bad = [X,Y,Z,N].some(v => !Number.isFinite(v) || v <= 0);
+      if (bad) {
+        outTotal.textContent = '—';
+        outNote.textContent = 'X・Y・Z・ボディ数は「1以上の数値」で入力してください。';
+        breakdown.style.display = 'none';
+        pillSel.textContent = '入力エラー';
+        msgBox.className = 'msg err';
+        msgBox.textContent = '入力値を確認してください（例：X=30, Y=30, Z=150, ボディ数=2）。';
+        return;
+      }
+
+      const pack = selectNearestPack(X,Y,Z);
+      if (!pack) {
+        outTotal.textContent = '要相談';
+        outNote.textContent = '入力サイズを満たすパックが見つかりませんでした。';
+        breakdown.style.display = 'none';
+        pillSel.textContent = '該当なし';
+        msgBox.className = 'msg err';
+        msgBox.textContent = 'このサイズは料金表の範囲外です。最大パック以上の可能性があるため、別途お見積もりになります。';
+        return;
+      }
+
+      const total = pack.pack + (N * pack.base);
+
+      pillSel.textContent = `選択：${pack.x}×${pack.y}×${pack.z}mm`;
+      outTotal.textContent = yen(total);
+      outNote.textContent = '内訳を下に表示しました。';
+      breakdown.style.display = 'grid';
+      outPackSize.textContent = `${pack.x}×${pack.y}×${pack.z}mm`;
+      outPackFee.textContent = yen(pack.pack);
+      outBaseFee.textContent = yen(pack.base);
+      outBodies.textContent = `${N} 体`;
+      outTotal2.textContent = yen(total);
+
+      msgBox.className = 'msg ok';
+      msgBox.textContent = `パック料金${yen(pack.pack)} +（${N}×${yen(pack.base)}）= ${yen(total)}`;
+    }
+
+    document.getElementById('btnCalc').addEventListener('click', calc);
+    document.getElementById('btnReset').addEventListener('click', () => {
+      inX.value = '30'; inY.value='30'; inZ.value='150'; inN.value='2';
+      outTotal.textContent='—';
+      outNote.textContent='入力後「見積もり計算」を押してください。';
+      breakdown.style.display='none';
+      pillSel.textContent='パック自動選択';
+      msgBox.className='msg';
+      msgBox.textContent='例）ボディの数＝2、X=30、Y=30、Z=150 → パック料金1,200円 +（2×800円）= 2,800円';
+    });
+
+    // Enterキーでも計算
+    [inX,inY,inZ,inN].forEach(el => el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') calc();
+    }));
+
+    // ====== Table ======
+    const tbody = document.getElementById('tbody');
+    const q = document.getElementById('q');
+    const limit = document.getElementById('limit');
+
+    function renderTable() {
+      const keyword = (q.value || '').trim().toLowerCase();
+      const lim = Math.max(1, Math.min(5000, toInt(limit.value) || 200));
+
+      const rows = sortedPacks.filter(p => {
+        if (!keyword) return true;
+        const s = `${p.x}x${p.y}x${p.z} ${p.pack} ${p.base}`.toLowerCase();
+        return s.includes(keyword);
+      }).slice(0, lim);
+
+      tbody.innerHTML = rows.map(p => `
+        <tr>
+          <td>${p.x}</td>
+          <td>${p.y}</td>
+          <td>${p.z}</td>
+          <td class="right">${yen(p.pack).replace('円','')}</td>
+          <td class="right">${yen(p.base).replace('円','')}</td>
+        </tr>
+      `).join('');
+    }
+
+    q.addEventListener('input', renderTable);
+    limit.addEventListener('input', renderTable);
+
+    // 初期表示
+    renderTable();
+  </script>
+</body>
+</html>
